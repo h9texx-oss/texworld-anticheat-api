@@ -72,9 +72,38 @@ def check_key(x_oculusai_key: str | None, dataset: bool = False):
     if expected and x_oculusai_key != expected:
         raise HTTPException(status_code=403, detail="Invalid API key")
 
-def flatten_features(features: Any) -> list[float]:
+# OculusAI v6 column schema, in the exact order used by FeatureSchemas.names(6).
+_AIM_COLUMNS = [
+    "scale_vs_baseline", "yaw_std_rel", "pitch_mean_rel", "pitch_std_rel",
+    "yaw_accel_rel", "pitch_accel_rel", "pitch_span_rel", "smoothness",
+    "snap_ratio", "zero_ratio", "axis_correlation", "quanta_per_tick",
+    "quantum_error", "aim_error_mean", "aim_error_std", "aim_error_min",
+]
+_HIT_COLUMNS = [
+    "crit_rate", "crit_share", "crit_streak_share", "crit_fall_mean",
+    "crit_fall_min", "crit_air_ticks_mean", "crit_air_ticks_std",
+    "crit_air_ticks_mode_share", "crit_fall_quantum_error",
+    "crit_impossible_ratio", "crit_aim_error_delta", "hit_interval_mean",
+    "hit_interval_std", "sprint_release_share",
+]
+OCULUSAI_V6_FEATURE_NAMES = (
+    _AIM_COLUMNS + _HIT_COLUMNS
+    + [name + "_run_mean" for name in _AIM_COLUMNS]
+    + [name + "_run_std" for name in _AIM_COLUMNS]
+)
+
+def flatten_features(features: Any, expected: int | None = None) -> list[float]:
     if isinstance(features, dict):
-        vals = list(features.values())
+        # The live plugin may send extra named fields. For a v6 model, select
+        # the exact 62 columns used during training instead of relying on dict order.
+        if expected == len(OCULUSAI_V6_FEATURE_NAMES):
+            missing = [name for name in OCULUSAI_V6_FEATURE_NAMES if name not in features]
+            if missing:
+                raise HTTPException(status_code=422,
+                    detail=f"missing {len(missing)} required v6 features: {', '.join(missing[:8])}")
+            vals = [features[name] for name in OCULUSAI_V6_FEATURE_NAMES]
+        else:
+            vals = list(features.values())
     elif isinstance(features, list):
         vals = features
     else:
@@ -89,11 +118,11 @@ def flatten_features(features: Any) -> list[float]:
 
 def predict_one(features: Any) -> float:
     global MODEL
-    vector = flatten_features(features)
     with MODEL_LOCK:
         if MODEL is None:
             return 0.0
-        expected = int(getattr(MODEL, "n_features_in_", len(vector)))
+        expected = int(getattr(MODEL, "n_features_in_", 0))
+        vector = flatten_features(features, expected)
         if len(vector) != expected:
             # Keep feature order/length strict; silently padding can corrupt inference.
             raise HTTPException(status_code=422, detail=f"model expects {expected} features, received {len(vector)}")
