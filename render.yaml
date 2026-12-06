@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: texworld-anticheat-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: OCULUSAI_API_KEY
+        generateValue: true
+      - key: OCULUSAI_DATASET_KEY
+        generateValue: true
+      - key: DATA_DIR
+        value: /app/data
