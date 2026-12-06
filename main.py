@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
 from pydantic import BaseModel
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score
@@ -323,3 +323,23 @@ def export_dataset(x_oculusai_key: str | None = Header(default=None)):
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "internal server error"})
+
+@app.get("/admin/summary")
+def admin_summary(x_oculusai_key: str | None = Header(default=None)):
+    check_key(x_oculusai_key, dataset=True)
+    with db() as con:
+        grouped = con.execute("SELECT label, COUNT(*) AS amount FROM samples GROUP BY label ORDER BY label").fetchall()
+        recent = con.execute("""SELECT label, player, source, feature_version, created_at
+            FROM samples ORDER BY id DESC LIMIT 50""").fetchall()
+    return {
+        "by_label": {str(r["label"]): int(r["amount"]) for r in grouped},
+        "recent": [dict(r) for r in recent],
+        "model_info": MODEL_INFO
+    }
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard():
+    page = Path(__file__).with_name("dashboard.html")
+    if not page.exists():
+        raise HTTPException(status_code=404, detail="dashboard.html is missing")
+    return HTMLResponse(page.read_text(encoding="utf-8"))
