@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TexWorld AntiCheat</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--panel:#111827;--line:#263248;--muted:#91a0b7;--text:#eef4ff;--blue:#6da7ff;--green:#4bd5a0;--red:#ff7587}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#172b4d 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+main{max-width:1100px;margin:42px auto;padding:0 20px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:14px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#3675d9,#7a5cff);display:grid;place-items:center;font-weight:900;font-size:19px;box-shadow:0 12px 35px #3675d955}
+h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px}
+.panel{background:linear-gradient(180deg,#141e30,#101827);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 15px 40px #0003}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}input{flex:1;min-width:220px;background:#0a1220;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;outline:none}
+button,a.btn{border:0;border-radius:10px;padding:11px 15px;background:#326bd0;color:white;font-weight:700;cursor:pointer;text-decoration:none}
+button.secondary,a.secondary{background:#202d42;color:#dce8ff}button:disabled{opacity:.5;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.stat{background:#0b1423;border:1px solid var(--line);border-radius:14px;padding:17px}.num{font-size:29px;font-weight:800;letter-spacing:-1px}.label{color:var(--muted);font-size:12px}
+h2{font-size:16px;margin:0 0 14px}.status{color:var(--muted);margin-top:10px;font-size:13px}.good{color:var(--green)}.bad{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+pre{white-space:pre-wrap;background:#0a1220;padding:14px;border:1px solid var(--line);border-radius:12px;color:#cfe0ff;overflow:auto}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start;flex-direction:column}}
+</style></head><body><main>
+<header class="top"><div class="brand"><div class="logo">TW</div><div><h1>TexWorld AntiCheat</h1><div class="sub">OculusAI 2.12.0 · Neural model · v6 feature schema</div></div></div><div class="pill" id="state">ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ</div></header>
+<section class="panel"><h2>Подключение панели</h2><div class="row"><input id="key" type="password" placeholder="Вставь DATASET KEY из Render"><button id="connect">Подключить</button></div><div class="status">Ключ используется только в этой вкладке и не сохраняется на сервере.</div><div class="status" id="message"></div></section>
+<section class="grid"><div class="stat"><div class="num" id="total">—</div><div class="label">Всего образцов</div></div><div class="stat"><div class="num" id="legit">—</div><div class="label">Честные игроки</div></div><div class="stat"><div class="num" id="cheater">—</div><div class="label">Читеры</div></div><div class="stat"><div class="num" id="model">—</div><div class="label">Статус модели</div></div></section>
+<section class="panel"><div class="row" style="justify-content:space-between"><h2>Обучение модели</h2><div class="row"><button id="refresh" class="secondary">Обновить</button><button id="train">Обучить нейросеть</button><a id="export" class="btn secondary" href="#">Экспорт JSON</a></div></div><div class="status" id="trainmsg">Сначала подключи панель.</div><pre id="metrics">Метрики появятся после обучения.</pre></section>
+<section class="panel"><h2>Последние записи</h2><div style="overflow:auto"><table><thead><tr><th>Игрок</th><th>Метка</th><th>Версия</th><th>Источник</th><th>Дата</th></tr></thead><tbody id="recent"><tr><td colspan="5">Нет данных</td></tr></tbody></table></div></section>
+</main><script>
+let datasetKey="";
+const $=id=>document.getElementById(id);
+async function api(path,method="GET",body=null){const opts={method,headers:{"X-OculusAI-Key":datasetKey}};if(body){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body)}const res=await fetch(path,opts);const data=await res.json().catch(()=>({detail:"Некорректный ответ API"}));if(!res.ok)throw new Error(data.detail||("HTTP "+res.status));return data}
+function showError(e){$("message").textContent=e.message;$("message").className="status bad";$("state").textContent="ОШИБКА"}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(d){$("total").textContent=d.total??0;$("legit").textContent=d.by_label?.legit??0;$("cheater").textContent=d.by_label?.cheater??0;$("model").textContent=d.model_info?.trained?"ОБУЧЕНА":"НЕ ОБУЧЕНА";$("state").textContent="API ПОДКЛЮЧЁН";$("state").className="pill good";$("message").textContent="Данные загружены.";$("message").className="status good";$("recent").innerHTML=(d.recent||[]).map(x=>"<tr><td>"+esc(x.player||"—")+"</td><td>"+esc(x.label)+"</td><td>"+x.feature_version+"</td><td>"+esc(x.source||"—")+"</td><td>"+esc((x.created_at||"").replace("T"," ").slice(0,19))+"</td></tr>").join("")||'<tr><td colspan="5">Нет данных</td></tr>';$("metrics").textContent=JSON.stringify(d.model_info||{},null,2)}
+async function refresh(){try{const d=await api("/admin/summary");render(d)}catch(e){showError(e)}}
+$("connect").onclick=async()=>{datasetKey=$("key").value.trim();if(!datasetKey){showError(new Error("Введи dataset key"));return}await refresh()};
+$("refresh").onclick=refresh;
+$("train").onclick=async()=>{if(!datasetKey){showError(new Error("Сначала подключи панель"));return}const b=$("train");b.disabled=true;$("trainmsg").textContent="Обучение...";try{const d=await api("/train","POST",{});$("trainmsg").textContent="Готово. Модель "+d.model_id;$("metrics").textContent=JSON.stringify(d,null,2);await refresh()}catch(e){$("trainmsg").textContent=e.message;showError(e)}finally{b.disabled=false}};
+$("export").onclick=async e=>{if(!datasetKey){e.preventDefault();showError(new Error("Сначала подключи панель"));return}e.preventDefault();try{const d=await api("/admin/export");const blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="texworld-anticheat-dataset.json";a.click();URL.revokeObjectURL(url)}catch(err){showError(err)}};
+</script></body></html>

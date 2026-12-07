@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: texworld-anticheat-api-v2
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OCULUSAI_API_KEY
+        generateValue: true
+      - key: OCULUSAI_DATASET_KEY
+        generateValue: true
+      - key: PUBLIC_API_URL
+        value: https://texworld-anticheat-api-v2.onrender.com
